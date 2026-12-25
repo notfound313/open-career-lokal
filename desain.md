@@ -26,16 +26,18 @@ career-ops-lokal/
 ├── .opencode/commands/career.md
 ├── modes/
 │   ├── _shared.md  _brief.md
-│   └── scan.md  pipeline.md  triage.md  pdf.md  apply.md
+│   └── scan.md  pipeline.md  triage.md  pdf.md  apply.md  followup.md  interview.md
 ├── config/
 │   └── profile.yml  portals.yml  app.yml
-├── cv.md  cv.pdf
+├── cv/                        # cv.id.md, cv.en.md, ... (cv.pdf sebagai bahan awal)
 ├── data/
 │   ├── pipeline.md
 │   ├── applications/<id>.yaml
 │   ├── runs/<id>.log
 │   └── screenshots/<id>/
 ├── reports/<id>.md
+├── followup/<id>.md
+├── interview/<id>.md
 ├── output/<id>/               # cv.txt, cv.pdf, cover.pdf
 ├── templates/cover.html
 ├── scripts/                   # store.mjs, render-pdf.mjs, validate.mjs, pasang_skill_cv.py
@@ -139,7 +141,7 @@ catatan_sistem: ""
 evaluated ─> reviewed ─> applying ─> applied ─> interview ─> offer
                  │            ├─> needs_action
                  │            └─> failed (gagal sebelum submit)
-evaluated / reviewed ─> discarded          applied / interview ─> rejected
+job list / evaluated / reviewed ─> skipped    applied / interview ─> rejected
 ```
 
 - Hanya pengguna (web) yang bisa memberi `reviewed`.
@@ -175,11 +177,17 @@ Jika proses mati saat `applying`, web mengubahnya menjadi `needs_action` saat di
 
 | Route | Fungsi |
 |---|---|
-| `/` | daftar lamaran |
+| `/` | diarahkan ke `/tracker` |
+| `/profile` | preferensi kerja dan card hasil scan |
+| `/tracker` | tracker dengan tab status |
+| `/cv` | CV per bahasa |
 | `/lamaran/[id]` | detail dan review |
 | `PATCH /api/applications/[id]/status` | ubah status; server memvalidasi transisi |
 | `POST /api/applications/[id]/apply` | cek syarat, spawn agen, balas 202 |
 | `GET /api/applications/[id]/run` | status dan log apply (polling 2 detik) |
+| `GET`, `PUT /api/profile` | baca dan simpan `profile.yml` dan `portals.yml` (divalidasi, atomik) |
+| `PATCH /api/jobs/[id]` | skip atau pulihkan item job list |
+| `GET /api/cv/[lang]` | isi dan pratinjau PDF |
 
 `store.mjs` dipakai web dan agen: validasi skema, lock, tulis ke file sementara lalu rename.
 
@@ -198,64 +206,158 @@ Jika proses mati saat `applying`, web mengubahnya menjadi `needs_action` saat di
 4. Web tracker (baca, review, status).
 5. `apply`, diuji dulu pada form tiruan lokal, baru situs asli.
 
+### A11. Follow up dan persiapan interview
+
+Tambahan di YAML lamaran:
+```yaml
+followup: { terkirim: [], tunda_sampai: null }
+interview:
+  - { waktu: "", bentuk: online, tautan_atau_alamat: "", catatan: "" }
+```
+Tambahan di `config/app.yml`:
+```yaml
+followup: { setelah_apply: 7, ulang: 7, maks: 2, terima_kasih: 1, tanya_hasil: 7, sebelum_interview: [3, 1] }
+```
+- Mode: `modes/followup.md` menulis `followup/<id>.md`; `modes/interview.md` menulis `interview/<id>.md`.
+- Jatuh tempo dihitung saat halaman dibuka, dari `riwayat`, `followup`, dan `interview`. Tidak ada scheduler.
+- Route: `/followup`, `/followup/[id]`, `GET /api/reminders`, `POST /api/applications/[id]/followup` (tandai terkirim atau tunda), `PUT /api/applications/[id]/interview` (jadwal).
+- Waktu disimpan dengan zona (ISO 8601).
+
 ## B. Desain UI/UX
 
 ### B1. Arah
-Tracker ini meja periksa berkas: baca, putuskan, kirim. Halaman padat dan tenang. Satu elemen khas: **penggaris skor** 1–5 dengan garis ambang 4.0, dipakai di daftar (kecil) dan detail (besar).
+Mengikuti model gambar referensi: dashboard terang dengan sidebar abu-abu, panel utama putih bersudut bulat, strip ringkasan angka, tab berbentuk pil dengan jumlah, dan grid card dua kolom. Yang diambil hanya pola tata letaknya; nama, logo, dan ikon memakai milik sendiri.
 
-### B2. Warna
+### B2. Token
+| Token | Nilai | Pakai |
+|---|---|---|
+| `--bg` | `#F5F5F5` | sidebar dan latar |
+| `--surface` | `#FFFFFF` | panel, card |
+| `--inset` | `#F8F8F8` | blok info di dalam card |
+| `--border` | `#E8E8E8` | garis 1 px |
+| `--text` / `--muted` | `#171717` / `#6B6B6B` | teks |
+| `--active` | `#111111` | tab aktif (teks putih) |
+| pil biru | `#2F55D4` di `#EEF2FF` | Evaluated, Applied |
+| pil kuning | `#8A5A00` di `#FFF7E0` | Review, perlu tindakan |
+| pil hijau | `#1F7A45` di `#E9F9EF` | siap apply, offer |
+| pil merah | `#B4232A` di `#FDECEC` | Reject |
+| pil abu | `#555555` di `#F0F0F0` | Job list, Skip |
 
-| Token | Terang | Gelap | Pakai |
-|---|---|---|---|
-| `--bg` | `#F6F7F7` | `#14191D` | latar |
-| `--surface` | `#FFFFFF` | `#1C2328` | tabel, panel |
-| `--text` | `#1B272E` | `#E6ECEF` | teks |
-| `--primary` | `#1D5C85` | `#7DB9E0` | tautan, tombol utama |
-| `--ok` | `#2C7A4B` | `#6FCB93` | reviewed, applied |
-| `--warn` | `#8F5B00` | `#E5B45C` | needs_action |
-| `--danger` | `#AD332B` | `#F08C84` | failed, rejected |
+Radius: panel 20 px, card 14 px, tombol dan tab 8 px. Bayangan sangat tipis. Font **Inter**; judul 20 px, angka ringkasan 24 px, isi 14 px, label kecil 12 px.
 
-Status selalu ditulis dengan teks, tidak hanya warna.
-
-### B3. Tipografi
-- Antarmuka: **Source Sans 3**, 14–16 px, angka tabular.
-- Isi laporan: **Source Serif 4**, 16 px, tinggi baris 1,6, lebar maksimal 70 karakter.
-- Skala: 14, 16, 20, 26 px. Label memakai huruf kalimat.
-
-### B4. Daftar lamaran
-
+### B3. Kerangka
 ```
-Lamaran                                   [Cari...]  [Urut: skor ▾]
-Semua 24 | Perlu review 6 | Siap apply 2 | Perlu tindakan 1 | Terkirim 9
-──────────────────────────────────────────────────────────────────────
-Perusahaan / posisi          Skor             Status          Ditemukan
-PT Contoh                    ├───┼───┼─┊●┤    Perlu review    25 Des
-GIS Developer, Bandung       4,2
+┌──────────────┬───────────────────────────────────────────┐
+│ Career-Ops   │  Judul halaman                 [aksi]     │
+│              │  Subjudul satu baris                      │
+│ MENU         │                                           │
+│  Profile     │  isi halaman                              │
+│ [Tracker]    │                                           │
+│  CV          │ 
+│  Follow Up   │                                           │
+└──────────────┴───────────────────────────────────────────┘
 ```
+Navbar berupa sidebar kiri (240 px, bisa diciutkan) berisi **Profile, Tracker, CV, Follow Up**. Item aktif berlatar putih dengan garis tepi. Di ponsel menjadi navbar bawah.
 
-Baris bisa diklik seluruhnya. Di layar sempit, tiap baris menjadi susunan vertikal.
-
-### B5. Detail dan review
-
+### B4. Tracker
 ```
-‹ Kembali   PT Contoh, GIS Developer                 [Buka lowongan]
-┌─ Laporan | CV | Cover letter | Draf form ──┐ ┌─ Keputusan ────────┐
-│                                            │ │ Skor 4,2 [penggaris]│
-│  isi tab yang dipilih                      │ │ Status: Perlu review│
-│                                            │ │ [Tandai direview]   │
-│                                            │ │ [Apply]  (nonaktif) │
-│                                            │ │ Ubah status ▾       │
-└────────────────────────────────────────────┘ │ Riwayat             │
-                                               └─────────────────────┘
+Tracker                                              
+24 lowongan · apa yang baru, menunggu review, dan terkirim
+┌ JOB LIST ──┬ PERLU REVIEW ┬ TERKIRIM ──┬ PERLU TINDAKAN ┐
+│ 8          │ 6            │ 7          │ 1              │
+└────────────┴──────────────┴────────────┴────────────────┘
+[Job list 8][Evaluated 6][Review 2][Applied 7][Skip 0][Reject 1]  [Cari] [▦|≡]
+Tipe kerja [Semua|Remote|Hybrid|Onsite]                  Urutkan: Skor ▾
+┌──────────────────────────────┐ ┌──────────────────────────────┐
 ```
 
-Di ponsel, panel keputusan pindah ke bawah dan menempel di layar.
+| Tab | Status data | Aksi di card |
+|---|---|---|
+| Job list | hasil scan, belum dievaluasi | Buka lowongan, Skip |
+| Evaluated | `evaluated` | Tandai direview, Skip |
+| Review | `reviewed`, `applying`, `needs_action`, `failed` | Apply (hanya `reviewed`) |
+| Applied | `applied`, `interview`, `offer` | Ubah status |
+| Skip | `skipped` | Pulihkan |
+| Reject | `rejected` | lihat detail |
 
-### B6. Perilaku
+### B5. Card lowongan
+```
+┌─────────────────────────────────────────────┐
+│ [PC•] GIS Developer  (Hybrid)    (Evaluated)│
+│       PT Contoh · Bandung                   │
+│       sumber · ditemukan 25 Des             │
+│ ┌ Role target: GIS Developer ─────────────┐ │
+│ │ CV: Bahasa Indonesia                    │ │
+│ └─────────────────────────────────────────┘ │
+│ Skor          Gaji            Level         │
+│ 4,2           tidak disebut   Mid           │
+│ Kecocokan                           4,2 / 5 │
+│ ███████████████████████┊███░░░░  (ambang 4) │
+└─────────────────────────────────────────────┘
+```
+Kotak kiri berisi inisial perusahaan dengan titik warna status. Di Job list, bagian skor kosong dengan teks "Belum dievaluasi". Grid dua kolom, satu kolom di layar sempit; tombol ≡ mengubah ke tabel. Klik card membuka detail: tab Laporan, CV, Cover letter, Draf form, dengan panel Keputusan di kanan. Aturan review dan apply sama dengan bagian A7.
 
-- **Tandai direview** menyimpan persetujuan atas CV, cover letter, dan draf yang sedang tampil.
-- **Apply** aktif hanya setelah direview. Teks di dekatnya: "Lamaran langsung dikirim ke PT Contoh."
-- Saat berjalan: tombol berubah menjadi "Mengirim…" dan log langkah ditampilkan.
-- Hasil: "Lamaran terkirim" atau alasan berhenti beserta langkah berikutnya, misalnya "Situs meminta login. Login di browser profil, lalu review ulang."
-- Daftar kosong: "Belum ada lamaran. Jalankan mode scan lalu pipeline di CLI."
-- Fokus keyboard terlihat, kontras minimal WCAG AA.
+### B6. Profile
+```
+Profile                                          [Simpan]
+┌ Data diri ──────────────┐ ┌ Preferensi kerja ─────────┐
+│ nama, email, telepon,   │ │ target role (chip), level │
+│ kota, LinkedIn          │ │ lokasi (chip), tipe kerja │
+└─────────────────────────┘ │ kata dikecualikan         │
+┌ Jawaban tetap ──────────┐ └───────────────────────────┘
+│ ekspektasi gaji,        │ ┌ Situs lowongan ───────────┐
+│ notice period           │ │ URL, aktif, maks halaman  │
+└─────────────────────────┘ └───────────────────────────┘
+Hasil scan terbaru                          Lihat semua ›
+[card] [card] [card]
+```
+Hasil scan menampilkan 6 card terbaru dari Job list. Perubahan preferensi dipakai pada scan berikutnya. Muncul penanda bila ada perubahan belum disimpan.
+
+### B7. CV
+```
+CV
+[Indonesia] [English] [+ bahasa]                 [Unduh PDF]
+┌ Informasi ──────────┐ ┌ Pratinjau A4 ───────────────────┐
+│ berkas sumber       │ │                                 │
+│ diperbarui          │ │  PDF satu kolom                 │
+│ isian belum lengkap │ │                                 │
+│ CV per lowongan ›   │ │                                 │
+└─────────────────────┘ └─────────────────────────────────┘
+```
+Satu tab per berkas `cv/cv.<bahasa>.md`. Pipeline memakai CV yang bahasanya sama dengan lowongan. Jika belum ada, agen menerjemahkannya tanpa menambah fakta dan menandainya untuk diperiksa.
+
+### B8. Keadaan dan aksesibilitas
+- Apply selalu disertai teks "Lamaran langsung dikirim ke <perusahaan>". Saat berjalan tampil "Mengirim…" dan log.
+- Tab kosong menjelaskan langkah berikutnya, misalnya "Belum ada lowongan. Jalankan mode scan di CLI."
+- Status selalu berteks, fokus keyboard terlihat, kontras minimal WCAG AA.
+
+### B9. Perlu dikonfirmasi
+1. Tab **Review** saya artikan "sudah direview, siap apply". Atau maksudnya "menunggu direview"?
+2. Halaman CV hanya melihat dan mengunduh, atau juga mengedit?
+3. Bahasa apa saja selain Indonesia dan Inggris?
+4. URL situs lowongan diatur di Profile: setuju?
+
+### B10. Follow Up
+Menu di sidebar menampilkan badge jumlah pengingat yang jatuh tempo.
+
+```
+Follow Up
+┌ JATUH TEMPO ─┬ MINGGU INI ──┬ INTERVIEW TERJADWAL ┬ MENUNGGU KABAR ┐
+[Pengingat 3] [Persiapan Interview 2]
+┌─────────────────────────────────────────────────────────────┐
+│ PT Contoh, GIS Developer       (Terlambat 2 hari)           │
+│ Dilamar 12 Des · follow up ke-1                             │
+│ [Lihat draf] [Sudah follow up] [Tunda] [Isi jadwal]         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Persiapan Interview** menampilkan card lamaran `applied` dan `interview`, yang terjadwal paling atas. Detailnya:
+
+```
+‹ PT Contoh, GIS Developer · Interview 30 Des 10.00
+[Perusahaan] [Persiapan] [Tanya jawab] [Tanya rekruter]
+```
+- Perusahaan: ringkasan dan daftar sumber.
+- Tanya jawab: daftar pertanyaan yang bisa dibuka untuk melihat jawaban.
+- Tanya rekruter: daftar dengan tombol salin.
+- Jika belum dibuat: "Jalankan `interview <id>` di CLI." disertai tombol salin perintah.

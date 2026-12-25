@@ -1,18 +1,32 @@
 identitas:
-  nama: ""
-  email: ""
-  telepon: ""
-  kota: ""
-  linkedin: ""
-
+  nama: MUHAMMAD MA’RUF, S.Kom
+  email: muhmaruf354@gmail.com
+  telepon: '+6283837018126'
+  kota: Kab. Tegal, Jawa Tengah
+  linkedin: https://www.linkedin.com/in/muhammad-ma-ruf-100703235/
 target:
-  roles: []
-  posisi: []          # junior, mid, senior
-  lokasi: []
-  tipe_kerja: []      # remote, hybrid, onsite
+  roles:
+    - IT
+    - Data Science
+    - Programmer
+    - AI Engineer
+    - Back-End Developer
+    - Machine Learning Engineer
+    - Software Engineer
+  posisi:
+    - Junior
+    - Mid
+  lokasi:
+    - Indonesia
+    - Malaysia
+    - Singapura
+    - Remote
+  tipe_kerja:
+    - remote
+    - hybrid
+    - onsite
   kecualikan: []
-
 jawaban_tetap:
-  ekspektasi_gaji: ""
-  notice_period: ""
-  izin_kerja: ""
+  ekspektasi_gaji: Negosiasi
+  notice_period: Immediate
+  izin_kerja: Indonesia

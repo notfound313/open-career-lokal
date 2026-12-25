@@ -1,51 +1,45 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
+import { AppShell } from '@/components/Sidebar';
+import {
+  Panel,
+  Pill,
+  StatusPill,
+  ScoreBar,
+  Initials,
+  PrimaryButton,
+  OutlineButton,
+  GhostButton,
+  PILL_DOT,
+} from '@/components/ui';
+import type { Application } from '@/lib/store';
 
-interface ApplicationDetail {
-  id: string;
-  url: string;
-  perusahaan: string;
-  posisi: string;
-  lokasi: string;
-  skor: number;
-  status: string;
-  bahasa: string;
-  file: {
-    laporan?: string;
-    cv?: string;
-    cover?: string | null;
-  };
-  draf_form?: Array<{
-    pertanyaan: string;
-    jawaban: string;
-    wajib: boolean;
-    sumber: string;
-  }>;
-  review?: {
-    disetujui_pada?: string | null;
-    hash?: string | null;
-  };
-  riwayat?: Array<{
-    waktu: string;
-    dari: string | null;
-    ke: string;
-    oleh: string;
-  }>;
-  catatan_sistem?: string;
-}
+const MANUAL_STATUSES = [
+  'evaluated',
+  'reviewed',
+  'applied',
+  'interview',
+  'offer',
+  'needs_action',
+  'failed',
+  'skipped',
+  'rejected',
+];
 
 export default function ApplicationDetailPage() {
   const params = useParams();
-  const router = useRouter();
-  const [app, setApp] = useState<ApplicationDetail | null>(null);
+  const [app, setApp] = useState<Application | null>(null);
   const [activeTab, setActiveTab] = useState<'laporan' | 'cv' | 'cover' | 'draf'>('laporan');
   const [reportContent, setReportContent] = useState('');
   const [cvContent, setCvContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!params.id) return;
@@ -65,13 +59,14 @@ export default function ApplicationDetailPage() {
               .then(d => setCvContent(d.content || ''));
           }
         }
-        setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .finally(() => setLoading(false));
   }, [params.id]);
 
   async function handleStatusChange(newStatus: string) {
     if (!app) return;
+    setBusy(true);
+    setErrorMessage('');
     try {
       const res = await fetch(`/api/applications/${app.id}/status`, {
         method: 'PATCH',
@@ -83,183 +78,253 @@ export default function ApplicationDetailPage() {
         setApp(data.application);
         setActionMessage('Status berhasil diperbarui.');
       } else {
-        alert(data.error);
+        setErrorMessage(data.error || 'Gagal mengubah status');
       }
     } catch (err: any) {
-      alert(err.message);
+      setErrorMessage(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleApply() {
     if (!app) return;
+    setBusy(true);
+    setErrorMessage('');
     try {
-      const res = await fetch(`/api/applications/${app.id}/apply`, {
-        method: 'POST',
-      });
+      const res = await fetch(`/api/applications/${app.id}/apply`, { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message);
-        router.refresh();
-        window.location.reload();
+        setActionMessage(data.message || 'Proses apply dimulai.');
+        const refreshed = await fetch(`/api/applications/${app.id}`).then(r => r.json());
+        if (refreshed.application) setApp(refreshed.application);
       } else {
-        alert(data.error);
+        setErrorMessage(data.error || 'Gagal memulai apply');
       }
     } catch (err: any) {
-      alert(err.message);
+      setErrorMessage(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (loading) return <div className="p-8 text-center">Memuat...</div>;
-  if (!app) return <div className="p-8 text-center">Lamaran tidak ditemukan.</div>;
-
-  const isReviewed = app.status === 'reviewed' || app.status === 'applied' || app.status === 'interview' || app.status === 'offer';
+  const tabClass = (active: boolean) =>
+    `inline-flex items-center px-gutter-md py-gutter-xs rounded-pill font-label text-label-md transition-colors duration-state-change ${
+      active ? 'bg-active text-on-active' : 'bg-inset text-muted hover:text-text'
+    }`;
 
   return (
-    <main className="max-w-7xl mx-auto p-6 font-sans">
-      <div className="flex items-center justify-between mb-4">
-        <Link href="/" className="text-primary hover:underline text-sm font-semibold">
-          ‹ Kembali ke daftar
-        </Link>
-        <a href={app.url} target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-1.5 border rounded-md hover:bg-gray-50">
-          Buka lowongan ↗
-        </a>
-      </div>
-
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{app.perusahaan}, {app.posisi}</h1>
-        <p className="text-sm text-gray-600">{app.lokasi} • Sumber: {app.url}</p>
-      </div>
-
-      {actionMessage && <div className="mb-4 p-3 bg-green-50 text-ok rounded text-sm">{actionMessage}</div>}
-      {app.catatan_sistem && <div className="mb-4 p-3 bg-amber-50 text-warn rounded text-sm">Catatan sistem: {app.catatan_sistem}</div>}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Tabs Content */}
-        <div className="lg:col-span-2 bg-surface border rounded-lg shadow-sm flex flex-col">
-          <div className="flex border-b bg-gray-50 text-sm font-medium">
-            <button onClick={() => setActiveTab('laporan')} className={`px-4 py-3 border-b-2 ${activeTab === 'laporan' ? 'border-primary text-primary font-semibold bg-white' : 'border-transparent text-gray-600'}`}>
-              Laporan
-            </button>
-            <button onClick={() => setActiveTab('cv')} className={`px-4 py-3 border-b-2 ${activeTab === 'cv' ? 'border-primary text-primary font-semibold bg-white' : 'border-transparent text-gray-600'}`}>
-              CV
-            </button>
-            <button onClick={() => setActiveTab('cover')} className={`px-4 py-3 border-b-2 ${activeTab === 'cover' ? 'border-primary text-primary font-semibold bg-white' : 'border-transparent text-gray-600'}`}>
-              Cover Letter
-            </button>
-            <button onClick={() => setActiveTab('draf')} className={`px-4 py-3 border-b-2 ${activeTab === 'draf' ? 'border-primary text-primary font-semibold bg-white' : 'border-transparent text-gray-600'}`}>
-              Draf Form ({app.draf_form?.length || 0})
-            </button>
-          </div>
-
-          <div className="p-6 flex-1 overflow-y-auto max-h-[600px] text-sm">
-            {activeTab === 'laporan' && (
-              <div className="font-serif whitespace-pre-wrap leading-relaxed">{reportContent || 'Belum ada laporan.'}</div>
-            )}
-            {activeTab === 'cv' && (
-              <div>
-                <div className="mb-4 flex gap-2">
-                  {app.file?.cv && <a href={`/api/files?path=${encodeURIComponent(app.file.cv)}`} download className="px-3 py-1.5 bg-primary text-white rounded text-xs">Unduh Teks CV</a>}
-                  {app.file?.cv && <a href={`/api/files?path=${encodeURIComponent(app.file.cv.replace('cv.txt', 'cv.pdf'))}`} target="_blank" className="px-3 py-1.5 border rounded text-xs">Pratinjau PDF CV</a>}
+    <AppShell active="tracker">
+      <Panel>
+        {loading ? (
+          <div className="text-muted font-body text-body-md">Memuat...</div>
+        ) : !app ? (
+          <div className="text-muted font-body text-body-md">Lamaran tidak ditemukan.</div>
+        ) : (
+          <>
+            <header className="flex flex-col gap-gutter-md pb-gutter-lg border-b border-border">
+              <div className="flex items-center justify-between gap-gutter-md">
+                <Link href="/tracker" className="inline-flex items-center gap-gutter-xs text-muted font-label text-label-md hover:text-text">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                  Kembali ke tracker
+                </Link>
+                <a
+                  href={app.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-control bg-surface border border-border text-text font-label text-label-md hover:bg-inset"
+                >
+                  Buka lowongan
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                </a>
+              </div>
+              <div className="flex items-start gap-gutter-md">
+                <div className="relative w-10 h-10 rounded-control bg-inset border border-border flex items-center justify-center shrink-0">
+                  <span className="font-body text-body-medium text-text">{Initials({ name: app.perusahaan })}</span>
+                  <span className={`w-2 h-2 rounded-pill absolute -top-0.5 -right-0.5 ring-2 ring-surface ${
+                    app.status === 'reviewed' || app.status === 'applied' ? PILL_DOT.green :
+                    app.status === 'needs_action' || app.status === 'applying' || app.status === 'failed' ? PILL_DOT.yellow :
+                    app.status === 'rejected' ? PILL_DOT.red : PILL_DOT.blue
+                  }`} aria-hidden="true"></span>
                 </div>
-                <pre className="font-mono text-xs bg-gray-50 p-4 rounded whitespace-pre-wrap">{cvContent || 'CV tidak ditemukan.'}</pre>
+                <div className="flex flex-col gap-gutter-xs min-w-0">
+                  <div className="flex flex-wrap items-center gap-gutter-xs">
+                    <h1 className="font-headline text-headline-md text-text">{app.posisi}</h1>
+                    <StatusPill status={app.status} />
+                  </div>
+                  <p className="font-body text-body-md text-muted">{app.perusahaan} · {app.lokasi}</p>
+                </div>
+              </div>
+            </header>
+
+            {actionMessage && (
+              <div className="text-on-pill-green bg-pill-green rounded-control px-gutter-md py-gutter-sm font-body text-body-md">{actionMessage}</div>
+            )}
+            {errorMessage && (
+              <div className="text-on-pill-red bg-pill-red rounded-control px-gutter-md py-gutter-sm font-body text-body-md">{errorMessage}</div>
+            )}
+            {app.catatan_sistem && (
+              <div className="text-on-pill-yellow bg-pill-yellow rounded-control px-gutter-md py-gutter-sm font-body text-body-md">
+                Catatan sistem: {app.catatan_sistem}
               </div>
             )}
-            {activeTab === 'cover' && (
-              <div>{app.file?.cover ? <p>Cover letter tersedia.</p> : <p className="text-gray-500">Tidak ada cover letter yang diminta/dibuat.</p>}</div>
-            )}
-            {activeTab === 'draf' && (
-              <div className="space-y-4">
-                {app.draf_form && app.draf_form.length > 0 ? (
-                  app.draf_form.map((d, i) => (
-                    <div key={i} className="p-3 border rounded bg-gray-50">
-                      <div className="font-semibold text-gray-800">{d.pertanyaan} {d.wajib && <span className="text-red-500">*</span>}</div>
-                      <div className="mt-1 text-gray-700 bg-white p-2 border rounded">{d.jawaban || <span className="text-gray-400 italic">[Kosong]</span>}</div>
-                      <div className="mt-1 text-xs text-gray-500">Sumber: {d.sumber}</div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-xl items-start">
+              {/* Kiri: tab isi */}
+              <section className="lg:col-span-2 flex flex-col gap-gutter-md">
+                <div role="tablist" aria-label="Isi lamaran" className="flex flex-wrap items-center gap-gutter-xs">
+                  {([
+                    ['laporan', 'Laporan'],
+                    ['cv', 'CV'],
+                    ['cover', 'Cover letter'],
+                    ['draf', `Draf form (${app.draf_form?.length || 0})`],
+                  ] as const).map(([key, label]) => (
+                    <button key={key} type="button" role="tab" aria-selected={activeTab === key} onClick={() => setActiveTab(key)} className={tabClass(activeTab === key)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="bg-surface border border-border rounded-card p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
+                  {activeTab === 'laporan' && (
+                    reportContent ? (
+                      <div className="font-body text-body-md text-text leading-relaxed space-y-gutter-sm [&_h1]:font-headline [&_h1]:text-headline-md [&_h1]:mt-gutter-md [&_h2]:font-headline [&_h2]:text-headline-sm [&_h2]:mt-gutter-md [&_h3]:font-title [&_h3]:text-title-md [&_h3]:mt-gutter-sm [&_ul]:list-disc [&_ul]:pl-gutter-lg [&_ol]:list-decimal [&_ol]:pl-gutter-lg [&_li]:mb-gutter-xs [&_strong]:font-semibold [&_code]:bg-inset [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_pre]:bg-inset [&_pre]:p-gutter-md [&_pre]:rounded-inset [&_pre]:overflow-x-auto [&_a]:text-primary [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-border [&_th]:bg-inset [&_th]:px-gutter-sm [&_th]:py-gutter-xs [&_th]:text-left [&_td]:border [&_td]:border-border [&_td]:px-gutter-sm [&_td]:py-gutter-xs [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-gutter-md [&_blockquote]:text-muted">
+                        <ReactMarkdown>{reportContent}</ReactMarkdown>
+                      </div>
+                    ) : (
+                      <div className="font-body text-body-md text-muted">Belum ada laporan.</div>
+                    )
+                  )}
+
+                  {activeTab === 'cv' && (
+                    <div className="flex flex-col gap-gutter-md">
+                      <div className="flex flex-wrap gap-gutter-sm">
+                        {app.file?.cv && (
+                          <a href={`/api/files?path=${encodeURIComponent(app.file.cv)}`} download className="px-gutter-md py-gutter-xs rounded-control bg-surface border border-border text-text font-label text-label-md hover:bg-inset">
+                            Unduh teks CV
+                          </a>
+                        )}
+                        {app.file?.cv && (
+                          <a href={`/api/files/download?path=${encodeURIComponent(app.file.cv.replace('cv.txt', 'cv.pdf'))}`} target="_blank" rel="noopener noreferrer" className="px-gutter-md py-gutter-xs rounded-control bg-surface border border-border text-text font-label text-label-md hover:bg-inset">
+                            Pratinjau PDF CV
+                          </a>
+                        )}
+                      </div>
+                      <pre className="font-mono text-xs bg-inset p-gutter-md rounded-inset whitespace-pre-wrap">{cvContent || 'CV tidak ditemukan.'}</pre>
                     </div>
-                  ))
-                ) : (
-                  <p className="text-gray-500">Belum ada draf jawaban form.</p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+                  )}
 
-        {/* Right: Decision Panel */}
-        <div className="bg-surface border rounded-lg shadow-sm p-6 flex flex-col gap-6 h-fit">
-          <div>
-            <div className="text-xs uppercase text-gray-500 font-semibold mb-1">Skor Kecocokan</div>
-            <div className="flex items-center gap-3">
-              <div className="text-3xl font-bold font-mono">{app.skor?.toFixed(1)}</div>
-              <div className="text-xs text-gray-600">Ambang rekomendasi: 4.0</div>
-            </div>
-          </div>
+                  {activeTab === 'cover' && (
+                    <div className="font-body text-body-md text-muted">
+                      {app.file?.cover ? 'Cover letter tersedia.' : 'Tidak ada cover letter yang diminta/dibuat.'}
+                    </div>
+                  )}
 
-          <div>
-            <div className="text-xs uppercase text-gray-500 font-semibold mb-1">Status Saat Ini</div>
-            <div className={`font-semibold px-3 py-1 rounded w-fit text-sm ${
-              app.status === 'reviewed' || app.status === 'applied' ? 'bg-green-100 text-ok' :
-              app.status === 'needs_action' ? 'bg-amber-100 text-warn' : 'bg-gray-100 text-gray-700'
-            }`}>
-              {app.status}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {app.status !== 'reviewed' && (
-              <button
-                onClick={() => handleStatusChange('reviewed')}
-                className="w-full py-2.5 px-4 bg-primary text-white rounded-md font-semibold text-sm hover:opacity-90 transition"
-              >
-                Tandai direview
-              </button>
-            )}
-
-            <button
-              onClick={handleApply}
-              disabled={!isReviewed}
-              className={`w-full py-2.5 px-4 rounded-md font-semibold text-sm transition ${
-                isReviewed ? 'bg-ok text-white hover:opacity-90' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-              }`}
-            >
-              Apply
-            </button>
-            <p className="text-xs text-gray-500 text-center">Lamaran langsung dikirim ke {app.perusahaan}.</p>
-          </div>
-
-          <div className="border-t pt-4">
-            <label className="text-xs uppercase text-gray-500 font-semibold block mb-2">Ubah Status Manual</label>
-            <select
-              value={app.status}
-              onChange={e => handleStatusChange(e.target.value)}
-              className="w-full p-2 border rounded text-sm bg-surface"
-            >
-              <option value="evaluated">evaluated</option>
-              <option value="reviewed">reviewed</option>
-              <option value="applying">applying</option>
-              <option value="applied">applied</option>
-              <option value="interview">interview</option>
-              <option value="offer">offer</option>
-              <option value="needs_action">needs_action</option>
-              <option value="failed">failed</option>
-              <option value="discarded">discarded</option>
-              <option value="rejected">rejected</option>
-            </select>
-          </div>
-
-          <div className="border-t pt-4 text-xs text-gray-600">
-            <div className="font-semibold mb-2">Riwayat</div>
-            <div className="space-y-1">
-              {app.riwayat?.map((r, i) => (
-                <div key={i} className="flex justify-between">
-                  <span>{r.dari || 'mulai'} → <b>{r.ke}</b></span>
-                  <span className="text-gray-400">{new Date(r.waktu).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  {activeTab === 'draf' && (
+                    <div className="flex flex-col gap-gutter-sm">
+                      {app.draf_form && app.draf_form.length > 0 ? (
+                        app.draf_form.map((d, i) => (
+                          <div key={i} className="p-gutter-md border border-border rounded-inset bg-inset flex flex-col gap-gutter-xs">
+                            <div className="font-label text-label-md text-text">
+                              {d.pertanyaan} {d.wajib && <span className="text-on-pill-red">*</span>}
+                            </div>
+                            <div className="font-body text-body-md text-text bg-surface p-gutter-sm border border-border rounded-control">
+                              {d.jawaban || <span className="text-muted italic">[Kosong]</span>}
+                            </div>
+                            <div className="font-label text-label-md text-muted">Sumber: {d.sumber}</div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="font-body text-body-md text-muted">Belum ada draf jawaban form.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
+              </section>
+
+              {/* Kanan: panel keputusan */}
+              <aside className="bg-surface border border-border rounded-card p-gutter-xl shadow-sm flex flex-col gap-gutter-lg h-fit">
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-sm text-muted uppercase">Skor kecocokan</span>
+                  <span className="font-headline text-headline-lg text-text tabular-nums">
+                    {app.skor != null ? app.skor.toFixed(1).replace('.', ',') : '—'}
+                  </span>
+                  {app.skor != null && <ScoreBar score={app.skor} />}
+                </div>
+
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-sm text-muted uppercase">Status saat ini</span>
+                  <div><StatusPill status={app.status} /></div>
+                </div>
+
+                <div className="flex flex-col gap-gutter-sm">
+                  {app.status === 'evaluated' && (
+                    <PrimaryButton disabled={busy} onClick={() => handleStatusChange('reviewed')}>
+                      Tandai direview
+                    </PrimaryButton>
+                  )}
+                  {app.status === 'reviewed' && (
+                    <>
+                      <PrimaryButton disabled={busy} onClick={handleApply}>
+                        Apply
+                      </PrimaryButton>
+                      <p className="font-label text-label-md text-muted text-center">
+                        Lamaran langsung dikirim ke {app.perusahaan}.
+                      </p>
+                    </>
+                  )}
+                  {app.status === 'applying' && (
+                    <div className="text-on-pill-yellow bg-pill-yellow rounded-control px-gutter-md py-gutter-sm font-label text-label-md text-center">
+                      Mengirim…
+                    </div>
+                  )}
+                  {app.status === 'needs_action' && (
+                    <div className="text-on-pill-yellow bg-pill-yellow rounded-control px-gutter-md py-gutter-sm font-label text-label-md">
+                      Perlu tindakan manual. Periksa catatan sistem, lalu ubah status setelah selesai.
+                    </div>
+                  )}
+                  {['evaluated', 'reviewed'].includes(app.status) && (
+                    <GhostButton disabled={busy} onClick={() => handleStatusChange('skipped')}>
+                      Skip
+                    </GhostButton>
+                  )}
+                </div>
+
+                <div className="border-t border-border pt-gutter-md flex flex-col gap-gutter-sm">
+                  <label className="font-label text-label-sm text-muted uppercase" htmlFor="status-select">
+                    Ubah status manual
+                  </label>
+                  <select
+                    id="status-select"
+                    value={app.status}
+                    onChange={e => handleStatusChange(e.target.value)}
+                    disabled={busy}
+                    className="w-full rounded-control border border-border bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-text focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  >
+                    {MANUAL_STATUSES.map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="border-t border-border pt-gutter-md flex flex-col gap-gutter-sm">
+                  <span className="font-label text-label-sm text-muted uppercase">Riwayat</span>
+                  <div className="flex flex-col gap-gutter-xs">
+                    {app.riwayat?.map((r, i) => (
+                      <div key={i} className="flex justify-between gap-gutter-sm font-label text-label-md text-text">
+                        <span>{r.dari || 'mulai'} → <b>{r.ke}</b></span>
+                        <span className="text-muted tabular-nums">
+                          {new Date(r.waktu).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </aside>
             </div>
-          </div>
-        </div>
-      </div>
-    </main>
+          </>
+        )}
+      </Panel>
+    </AppShell>
   );
 }

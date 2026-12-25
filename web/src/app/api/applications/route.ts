@@ -9,7 +9,7 @@ export async function GET(request: Request) {
 
   try {
     const applications = getAllApplications();
-    return NextResponse.json({ applications });
+    return NextResponse.json({ success: true, applications });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

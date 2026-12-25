@@ -12,7 +12,7 @@ Alat pencarian kerja yang berjalan di komputer sendiri. Agen AI memindai situs l
 
 | Termasuk | Tidak termasuk |
 |---|---|
-| Mode `scan`, `pipeline`, `triage`, `pdf`, `apply` | Mode lain di repo asli (interview, followup, contacto, batch, dll.) |
+| Mode `scan`, `pipeline`, `triage`, `pdf`, `apply`, `followup`, `interview` | Mode lain di repo asli (contacto, batch, dll.) |
 | Web tracker Next.js | Tombol scan, pipeline, triage, atau PDF di web |
 | Claude Code, OpenCode, dan agen lain yang mendukung MCP | Aplikasi yang memanggil LLM API sendiri |
 | Data dalam YAML dan Markdown | Database, multi-user, deploy ke server |
@@ -30,7 +30,7 @@ Alat pencarian kerja yang berjalan di komputer sendiri. Agen AI memindai situs l
 
 ### 4.1 Profil dan CV
 - **F-01** Profil menyimpan data diri untuk form, target role dan posisi, lokasi, tipe kerja (remote, hybrid, onsite), dan kata kunci yang dikecualikan.
-- **F-02** CV sumber berupa `cv.md` dan/atau `cv.pdf`.
+- **F-02** CV sumber berupa Markdown per bahasa (`cv/cv.<bahasa>.md`) dan/atau PDF.
 
 ### 4.2 Scan
 - **F-10** Wajib memakai tools MCP Playwright.
@@ -74,10 +74,24 @@ Alat pencarian kerja yang berjalan di komputer sendiri. Agen AI memindai situs l
 - **F-55** Setelah tombol submit diklik, agen tidak boleh mencoba ulang otomatis. Hasil yang tidak pasti menjadi `needs_action`.
 
 ### 4.7 Web tracker
-- **F-60** Daftar lamaran dengan cari, filter status, dan urut skor atau tanggal.
+- **F-60** Sidebar berisi Profile, Tracker, CV, Follow Up. Tracker memiliki tab Job list, Evaluated, Review, Applied, Skip, Reject, dengan cari, filter, dan urut.
 - **F-61** Detail berisi laporan, pratinjau PDF, draf jawaban, riwayat status, dan screenshot.
-- **F-62** Aksi hanya dua: ubah status (termasuk menandai sudah direview) dan **Apply**.
+- **F-62** Aksi pada lowongan hanya ubah status (termasuk review dan skip) dan **Apply**.
+- **F-64** Halaman Profile mengubah preferensi kerja, lokasi, target role, dan data form, serta menampilkan card hasil scan.
+- **F-65** Halaman CV menampilkan CV per bahasa dalam pratinjau PDF.
 - **F-63** Tampilkan progres dan hasil proses apply.
+
+### 4.8 Follow up
+- **F-70** Menampilkan pengingat untuk lamaran `applied` yang belum ada kabar dan jadwal interview yang mendekat.
+- **F-71** Interval pengingat dapat diatur di `config/app.yml`.
+- **F-72** Pengguna dapat menandai sudah follow up, menunda, dan mengisi jadwal interview.
+- **F-73** Draf pesan dibuat oleh mode `followup`. Pesan tidak pernah dikirim otomatis.
+- **F-74** Pengingat berhenti jika status menjadi `offer`, `rejected`, atau `skipped`.
+
+### 4.9 Persiapan interview
+- **F-80** Tersedia untuk lamaran `applied` dan `interview`, dibuat oleh mode `interview`.
+- **F-81** Berisi profil perusahaan, persiapan pra-interview, pertanyaan dan jawaban, serta rekomendasi pertanyaan untuk rekruter.
+- **F-82** Informasi perusahaan disertai sumber; jawaban tidak boleh mengarang pengalaman.
 
 ## 5. Kebutuhan non-fungsional
 
@@ -105,6 +119,10 @@ Hal berikut belum Anda tentukan. Ini usulan saya, bukan keputusan Anda.
 |---|---|
 | K1 | Draf jawaban form disiapkan saat `pipeline`, supaya bisa direview sebelum Apply |
 | K2 | Tombol Apply menjalankan CLI secara headless, dengan perintah yang dipilih di `config/app.yml` |
-| K3 | Jika `cv.md` dan `cv.pdf` berbeda, `cv.md` yang dipakai. Jika hanya ada PDF, agen membuat `cv.md` untuk Anda periksa |
+| K3 | Jika Markdown dan PDF berbeda, Markdown yang dipakai. Jika hanya ada PDF, agen membuat `cv/cv.<bahasa>.md` untuk Anda periksa |
 | K4 | Bahasa antarmuka web: Bahasa Indonesia |
 | K5 | Batas skor rekomendasi 4.0, mengikuti repo asli |
+| K6 | Pengingat: 7 hari setelah apply, diulang 7 hari kemudian, maksimal 2 kali. Setelah interview: 1 hari (ucapan terima kasih) dan 7 hari (tanya hasil). Interview: H-3 dan H-1 |
+| K7 | Pengingat hanya tampil di web, tanpa email atau notifikasi ponsel |
+| K8 | Draf follow up dan persiapan interview dibuat lewat CLI, tidak ada tombolnya di web |
+| K9 | Satu menu **Follow Up** dengan tab Pengingat dan Persiapan Interview |

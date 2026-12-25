@@ -1,10 +1,14 @@
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import yaml from 'js-yaml';
 
 // Root directory is one level up from web/
 const rootDir = path.resolve(process.cwd(), '..');
 const appsDir = path.join(rootDir, 'data', 'applications');
+const configDir = path.join(rootDir, 'config');
+const cvDir = path.join(rootDir, 'cv');
+const pipelineFile = path.join(rootDir, 'data', 'pipeline.md');
 
 export interface Application {
   id: string;
@@ -12,9 +16,19 @@ export interface Application {
   perusahaan: string;
   posisi: string;
   lokasi: string;
-  skor: number;
-  status: 'evaluated' | 'reviewed' | 'applying' | 'applied' | 'interview' | 'offer' | 'needs_action' | 'failed' | 'discarded' | 'rejected';
+  skor?: number;
+  triage?: {
+    skor?: number;
+    alasan?: string;
+  };
+  status: 'pre-evaluated' | 'evaluated' | 'reviewed' | 'applying' | 'applied' | 'interview' | 'offer' | 'needs_action' | 'failed' | 'skipped' | 'discarded' | 'rejected';
   bahasa: string;
+  tipe_kerja?: string;
+  gaji?: string;
+  level?: string;
+  role_target?: string;
+  sumber?: string;
+  ditemukan?: string;
   file: {
     laporan?: string;
     cv?: string;
@@ -30,6 +44,13 @@ export interface Application {
     disetujui_pada?: string | null;
     hash?: string | null;
   };
+  apply_run?: {
+    status?: string;
+    mulai?: string;
+    pid?: number | null;
+    selesai?: string | null;
+    kode?: number | null;
+  };
   riwayat?: Array<{
     waktu: string;
     dari: string | null;
@@ -39,18 +60,252 @@ export interface Application {
   catatan_sistem?: string;
 }
 
+export interface Profile {
+  identitas: {
+    nama?: string;
+    email?: string;
+    telepon?: string;
+    kota?: string;
+    linkedin?: string;
+  };
+  target: {
+    roles?: string[];
+    posisi?: string[];
+    lokasi?: string[];
+    tipe_kerja?: string[];
+    kecualikan?: string[];
+  };
+  jawaban_tetap: {
+    ekspektasi_gaji?: string;
+    notice_period?: string;
+    izin_kerja?: string;
+  };
+}
+
+export interface Portal {
+  nama: string;
+  url: string;
+  aktif: boolean;
+  maks_halaman: number;
+}
+
+export interface PipelineItem {
+  url: string;
+  perusahaan: string;
+  posisi: string;
+  lokasi: string;
+  sumber: string;
+  tanggal: string;
+  done: boolean;
+}
+
+export function getRootDir(): string {
+  return rootDir;
+}
+
 export function getAllApplications(): Application[] {
   if (!fs.existsSync(appsDir)) return [];
   const files = fs.readdirSync(appsDir).filter(f => f.endsWith('.yaml'));
   return files.map(f => {
     const content = fs.readFileSync(path.join(appsDir, f), 'utf-8');
-    return yaml.load(content) as Application;
+    const app = yaml.load(content) as any;
+    if (app && app.triage && app.skor == null) {
+      app.skor = app.triage.skor;
+    }
+    return app as Application;
   });
 }
 
 export function getApplicationById(id: string): Application | null {
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) return null;
   const filePath = path.join(appsDir, `${id}.yaml`);
   if (!fs.existsSync(filePath)) return null;
   const content = fs.readFileSync(filePath, 'utf-8');
-  return yaml.load(content) as Application;
+  const app = yaml.load(content) as any;
+  if (app && app.triage && app.skor == null) {
+    app.skor = app.triage.skor;
+  }
+  return app as Application;
+}
+
+export function getPipelineInbox(): PipelineItem[] {
+  if (!fs.existsSync(pipelineFile)) return [];
+  const lines = fs.readFileSync(pipelineFile, 'utf-8').split('\n');
+  return lines
+    .map(line => {
+      const match = line.match(/^- \[( |x)\] (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?)$/);
+      if (!match) return null;
+      return {
+        done: match[1] === 'x',
+        url: match[2].trim(),
+        perusahaan: match[3].trim(),
+        posisi: match[4].trim(),
+        lokasi: match[5].trim(),
+        sumber: match[6].trim(),
+        tanggal: match[7].trim(),
+      };
+    })
+    .filter(Boolean) as PipelineItem[];
+}
+
+export function getProfile(): Profile {
+  const file = path.join(configDir, 'profile.yml');
+  if (!fs.existsSync(file)) {
+    return { identitas: {}, target: {}, jawaban_tetap: {} };
+  }
+  const data = yaml.load(fs.readFileSync(file, 'utf-8')) as Profile;
+  return {
+    identitas: data?.identitas || {},
+    target: data?.target || {},
+    jawaban_tetap: data?.jawaban_tetap || {},
+  };
+}
+
+export function getPortals(): Portal[] {
+  const file = path.join(configDir, 'portals.yml');
+  if (!fs.existsSync(file)) return [];
+  const data = yaml.load(fs.readFileSync(file, 'utf-8')) as { portals?: Portal[] };
+  return data?.portals || [];
+}
+
+function atomicWrite(filePath: string, content: string) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tempPath = `${filePath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tempPath, content, 'utf-8');
+  fs.renameSync(tempPath, filePath);
+}
+
+export function saveProfile(profile: Profile) {
+  const clean: Profile = {
+    identitas: {
+      nama: String(profile.identitas?.nama || ''),
+      email: String(profile.identitas?.email || ''),
+      telepon: String(profile.identitas?.telepon || ''),
+      kota: String(profile.identitas?.kota || ''),
+      linkedin: String(profile.identitas?.linkedin || ''),
+    },
+    target: {
+      roles: Array.isArray(profile.target?.roles) ? profile.target.roles.map(String) : [],
+      posisi: Array.isArray(profile.target?.posisi) ? profile.target.posisi.map(String) : [],
+      lokasi: Array.isArray(profile.target?.lokasi) ? profile.target.lokasi.map(String) : [],
+      tipe_kerja: Array.isArray(profile.target?.tipe_kerja) ? profile.target.tipe_kerja.map(String) : [],
+      kecualikan: Array.isArray(profile.target?.kecualikan) ? profile.target.kecualikan.map(String) : [],
+    },
+    jawaban_tetap: {
+      ekspektasi_gaji: String(profile.jawaban_tetap?.ekspektasi_gaji || ''),
+      notice_period: String(profile.jawaban_tetap?.notice_period || ''),
+      izin_kerja: String(profile.jawaban_tetap?.izin_kerja || ''),
+    },
+  };
+  atomicWrite(path.join(configDir, 'profile.yml'), yaml.dump(clean, { indent: 2, lineWidth: -1 }));
+}
+
+export function savePortals(portals: Portal[]) {
+  const clean = (portals || []).map(p => ({
+    nama: String(p.nama || ''),
+    url: String(p.url || ''),
+    aktif: Boolean(p.aktif),
+    maks_halaman: Math.max(1, Math.min(10, Number(p.maks_halaman) || 3)),
+  }));
+  atomicWrite(path.join(configDir, 'portals.yml'), yaml.dump({ portals: clean }, { indent: 2, lineWidth: -1 }));
+}
+
+export interface CvInfo {
+  lang: string;
+  fileName: string;
+  content: string;
+  updatedAt: string;
+  incomplete: string[];
+  pdf: boolean;
+}
+
+export function listCvFiles(): CvInfo[] {
+  if (!fs.existsSync(cvDir)) return [];
+  const files = fs.readdirSync(cvDir).filter(f => /^cv\.[^.]+\.md$/.test(f));
+  const result: CvInfo[] = files.map(f => {
+    const full = path.join(cvDir, f);
+    const content = fs.readFileSync(full, 'utf-8');
+    const stat = fs.statSync(full);
+    const incomplete = Array.from(content.matchAll(/\[isi sendiri[^\]]*\]/g)).map(m => m[0]);
+    const lang = f.split('.')[1];
+    const pdf = fs.existsSync(path.join(cvDir, `cv.${lang}.pdf`));
+    return {
+      lang,
+      fileName: `cv/${f}`,
+      content,
+      updatedAt: stat.mtime.toISOString(),
+      incomplete,
+      pdf,
+    };
+  });
+  return result.sort((a, b) => (a.lang === 'id' ? -1 : b.lang === 'id' ? 1 : a.lang.localeCompare(b.lang)));
+}
+
+export function getCvFile(lang: string): CvInfo | null {
+  if (!/^[a-zA-Z-]+$/.test(lang)) return null;
+  const full = path.join(cvDir, `cv.${lang}.md`);
+  if (!fs.existsSync(full)) return null;
+  const content = fs.readFileSync(full, 'utf-8');
+  const stat = fs.statSync(full);
+  const incomplete = Array.from(content.matchAll(/\[isi sendiri[^\]]*\]/g)).map(m => m[0]);
+  return {
+    lang,
+    fileName: `cv/cv.${lang}.md`,
+    content,
+    updatedAt: stat.mtime.toISOString(),
+    incomplete,
+    pdf: fs.existsSync(path.join(cvDir, `cv.${lang}.pdf`)),
+  };
+}
+
+export function getScoreThreshold(): number {
+  const file = path.join(configDir, 'app.yml');
+  if (!fs.existsSync(file)) return 4.0;
+  const data = yaml.load(fs.readFileSync(file, 'utf-8')) as { score_threshold?: number };
+  return typeof data?.score_threshold === 'number' ? data.score_threshold : 4.0;
+}
+
+export function getFollowupDays(): number {
+  const file = path.join(configDir, 'app.yml');
+  if (!fs.existsSync(file)) return 7;
+  const data = yaml.load(fs.readFileSync(file, 'utf-8')) as { followup_days?: number };
+  return typeof data?.followup_days === 'number' ? data.followup_days : 7;
+}
+
+export function saveFollowupDays(days: number) {
+  const file = path.join(configDir, 'app.yml');
+  let data: any = {};
+  if (fs.existsSync(file)) {
+    data = yaml.load(fs.readFileSync(file, 'utf-8')) || {};
+  }
+  data.followup_days = Math.max(1, Math.min(90, Number(days) || 7));
+  atomicWrite(file, yaml.dump(data, { indent: 2, lineWidth: -1 }));
+}
+
+export function getMaxAgeDays(): number {
+  const file = path.join(configDir, 'app.yml');
+  if (!fs.existsSync(file)) return 7;
+  const data = yaml.load(fs.readFileSync(file, 'utf-8')) as { max_age_days?: number };
+  return typeof data?.max_age_days === 'number' ? data.max_age_days : 7;
+}
+
+export function saveMaxAgeDays(days: number) {
+  const file = path.join(configDir, 'app.yml');
+  let data: any = {};
+  if (fs.existsSync(file)) {
+    data = yaml.load(fs.readFileSync(file, 'utf-8')) || {};
+  }
+  data.max_age_days = Math.max(1, Math.min(90, Number(days) || 7));
+  atomicWrite(file, yaml.dump(data, { indent: 2, lineWidth: -1 }));
+}
+
+export function saveScoreThreshold(threshold: number) {
+  const file = path.join(configDir, 'app.yml');
+  let data: any = {};
+  if (fs.existsSync(file)) {
+    data = yaml.load(fs.readFileSync(file, 'utf-8')) || {};
+  }
+  data.score_threshold = Math.max(1.0, Math.min(5.0, Number(threshold) || 4.0));
+  atomicWrite(file, yaml.dump(data, { indent: 2, lineWidth: -1 }));
 }

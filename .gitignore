@@ -1,0 +1,31 @@
+# Data pribadi (PRD bagian 5) — jangan di-commit
+config/profile.yml
+cv.md
+cv.pdf
+data/applications/
+data/runs/
+data/screenshots/
+data/pipeline.md
+data/.lock/
+reports/
+output/
+.next/
+interviews/
+scripts/*.mjs
+
+# Browser profile MCP Playwright (login tersimpan)
+.browser-profile/
+
+# Env dan rahasia
+.env
+.env.*
+venv/
+
+# Build / cache
+web/.next/
+web/node_modules/
+node_modules/
+web/tsconfig.tsbuildinfo
+
+screens/    
+cv/

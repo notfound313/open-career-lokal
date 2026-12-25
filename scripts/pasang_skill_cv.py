@@ -28,7 +28,7 @@ if (dest / "SKILL.md").exists() and not a.update:
 if a.source:
     text = pathlib.Path(a.source).read_text(encoding="utf-8")
 else:
-    req = urllib.request.Request(URL, headers={"User-Agent": "career-ops-lokal"})
+    req = urllib.request.Request(URL, headers={"User-Agent": "open-career"})
     with urllib.request.urlopen(req, timeout=30) as r:
         text = r.read().decode("utf-8")
 text = text.replace("\r\n", "\n")

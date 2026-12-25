@@ -1,9 +1,9 @@
 portals:
-  - nama: "LinkedIn"
-    url: "https://www.linkedin.com/jobs"
+  - nama: LinkedIn
+    url: https://www.linkedin.com/jobs
     aktif: true
     maks_halaman: 3
-  - nama: "JobStreet"
-    url: "https://www.jobstreet.co.id"
+  - nama: JobStreet
+    url: https://www.jobstreet.co.id
     aktif: true
     maks_halaman: 3
