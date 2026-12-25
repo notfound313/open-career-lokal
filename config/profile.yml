@@ -1,0 +1,18 @@
+identitas:
+  nama: ""
+  email: ""
+  telepon: ""
+  kota: ""
+  linkedin: ""
+
+target:
+  roles: []
+  posisi: []          # junior, mid, senior
+  lokasi: []
+  tipe_kerja: []      # remote, hybrid, onsite
+  kecualikan: []
+
+jawaban_tetap:
+  ekspektasi_gaji: ""
+  notice_period: ""
+  izin_kerja: ""

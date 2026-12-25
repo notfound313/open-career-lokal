@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F6F7F7;
+  --surface: #FFFFFF;
+  --text: #1B272E;
+  --primary: #1D5C85;
+  --ok: #2C7A4B;
+  --warn: #8F5B00;
+  --danger: #AD332B;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Source Sans 3', sans-serif;
+}

@@ -1,0 +1,9 @@
+{
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/applications/[id]/apply/route": "app/api/applications/[id]/apply/route.js",
+  "/api/applications/[id]/status/route": "app/api/applications/[id]/status/route.js",
+  "/api/applications/route": "app/api/applications/route.js",
+  "/api/files/route": "app/api/files/route.js",
+  "/lamaran/[id]/page": "app/lamaran/[id]/page.js",
+  "/page": "app/page.js"
+}

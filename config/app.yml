@@ -1,0 +1,7 @@
+agent: claude
+agents:
+  claude:
+    command: ["claude", "-p", "{prompt}", "--allowedTools", "mcp__playwright,Read,Write,Edit"]
+  opencode:
+    command: ["opencode", "run", "{prompt}"]
+score_threshold: 4.0
