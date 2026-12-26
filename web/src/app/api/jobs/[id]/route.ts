@@ -4,7 +4,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { getPipelineInbox, getRootDir, getApplicationById } from '@/lib/store';
 import { jobIdFor } from '@/lib/jobs';
-import { updateStatus } from '../../../../../../scripts/store.mjs';
+import { updateStatus } from '@/lib/store';
 
 function isLocal(request: Request) {
   const host = request.headers.get('host') || '';

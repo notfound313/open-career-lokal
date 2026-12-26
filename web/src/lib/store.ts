@@ -300,6 +300,26 @@ export function saveMaxAgeDays(days: number) {
   atomicWrite(file, yaml.dump(data, { indent: 2, lineWidth: -1 }));
 }
 
+export function updateStatus(id: string, newStatus: string, by: string = 'web-user') {
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('ID tidak valid');
+  const filePath = path.join(appsDir, `${id}.yaml`);
+  if (!fs.existsSync(filePath)) throw new Error('Lamaran tidak ditemukan');
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const app = yaml.load(content) as any;
+  const oldStatus = app.status;
+  if (oldStatus === newStatus) return app;
+  app.status = newStatus;
+  if (!Array.isArray(app.riwayat)) app.riwayat = [];
+  app.riwayat.push({
+    waktu: new Date().toISOString(),
+    dari: oldStatus,
+    ke: newStatus,
+    oleh: by,
+  });
+  atomicWrite(filePath, yaml.dump(app, { indent: 2, lineWidth: -1 }));
+  return app;
+}
+
 export function saveScoreThreshold(threshold: number) {
   const file = path.join(configDir, 'app.yml');
   let data: any = {};
@@ -309,3 +329,19 @@ export function saveScoreThreshold(threshold: number) {
   data.score_threshold = Math.max(1.0, Math.min(5.0, Number(threshold) || 4.0));
   atomicWrite(file, yaml.dump(data, { indent: 2, lineWidth: -1 }));
 }
+
+export function calculateHash(app: any): string {
+  const dataToHash = {
+    cv: app.file?.cv || '',
+    cover: app.file?.cover || '',
+    draf_form: app.draf_form || [],
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(dataToHash)).digest('hex');
+}
+
+export function saveApplication(id: string, appData: any) {
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('ID tidak valid');
+  const filePath = path.join(appsDir, `${id}.yaml`);
+  atomicWrite(filePath, yaml.dump(appData, { indent: 2, lineWidth: -1 }));
+}
+

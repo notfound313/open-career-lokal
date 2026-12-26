@@ -5,7 +5,7 @@ import { spawn } from 'child_process';
 import yaml from 'js-yaml';
 import { getApplicationById } from '@/lib/store';
 import { isLocalRequest, isSameOrigin, forbid } from '@/lib/server';
-import { updateStatus, calculateHash } from '../../../../../../../scripts/store.mjs';
+import { updateStatus, calculateHash } from '@/lib/store';
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 
@@ -84,7 +84,7 @@ export async function POST(
   try {
     const updated: any = updateStatus(params.id, 'applying', 'apply');
     updated.apply_run = run;
-    const { saveApplication } = await import('../../../../../../../scripts/store.mjs');
+    const { saveApplication } = await import('@/lib/store');
     saveApplication(params.id, updated);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 });
@@ -117,7 +117,7 @@ export async function POST(
     if (!latest) return;
     const finished = { ...(latest.apply_run || run), status: 'selesai', selesai: new Date().toISOString(), kode };
     try {
-      const { saveApplication } = require('../../../../../../../scripts/store.mjs');
+      const { saveApplication } = require('@/lib/store');
       saveApplication(params.id, { ...latest, apply_run: finished });
     } catch {}
     // The agent sets the final status itself. If it exited without changing

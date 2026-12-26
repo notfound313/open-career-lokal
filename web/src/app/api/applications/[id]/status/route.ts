@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
-import { updateStatus } from '../../../../../../../scripts/store.mjs';
+import { updateStatus } from '@/lib/store';
 
 export async function PATCH(
   request: Request,

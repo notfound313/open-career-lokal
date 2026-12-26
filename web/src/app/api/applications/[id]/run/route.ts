@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getApplicationById } from '@/lib/store';
 import { isLocalRequest, forbid } from '@/lib/server';
-import { updateStatus } from '../../../../../../../scripts/store.mjs';
+import { updateStatus } from '@/lib/store';
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 
