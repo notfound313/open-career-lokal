@@ -14,6 +14,7 @@
    - **done**: ambil snapshot ulang dan pastikan sudah terbuka, lalu lanjutkan.
    - **stop**: hentikan pencarian, simpan hasil yang sudah terkumpul.
    - **next**: lanjut ke portal atau kombinasi berikutnya.
+   Hal yang dipastikan sebelum menanyakan pilihan browser harus terbuka dan aktif menuju situs yang dituju.
 
 ## Saring dan simpan
 1. Kumpulkan judul, perusahaan, lokasi, URL, sumber, tanggal posting (`YYYY-MM-DD`, bukan tanggal scan). Ambil hanya yang terlihat di halaman, jangan menebak.

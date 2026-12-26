@@ -6,7 +6,7 @@ Alat pencarian kerja lokal yang berjalan di komputer sendiri (Local-first AI Car
 
 - **Local-First & Privacy**: Semua data tersimpan di `data/`, `config/`, `reports/`, dan `output/` dalam format YAML & Markdown. Tidak ada database eksternal.
 - **AI Agent Integration**: Didukung oleh Claude Code, OpenCode, atau agen lain via MCP Playwright untuk memindai lowongan, mengevaluasi, menyusun CV ramah ATS, dan mengirim lamaran.
-- **Web Tracker (Next.js)**: Dashboard interaktif untuk melacak status lamaran (Job List, Evaluated, Review, Applied, Skip, Reject), mereview draf, dan memantau proses apply.
+- **Web Tracker (Next.js)**: Dashboard interaktif untuk melacak status lamaran, mereview draf, memantau persiapan interview (dengan parsing markdown terstruktur & pembersihan asterisk tebal), manajemen follow-up otomatis berdasarkan konfigurasi hari di `config/app.yml`, dan pengaturan profil interaktif.
 - **Keamanan Ketat**: Bind lokal `127.0.0.1`, validasi Host/Origin pada rute tulis, spawn proses dengan argumen aman tanpa shell, serta pemeriksaan hash integritas persetujuan.
 
 ## Prasyarat
