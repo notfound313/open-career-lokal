@@ -1,8 +1,0 @@
-{
-  "/interview/page": "app/interview/page.js",
-  "/interview/[id]/page": "app/interview/[id]/page.js",
-  "/followup/page": "app/followup/page.js",
-  "/api/applications/route": "app/api/applications/route.js",
-  "/profile/page": "app/profile/page.js",
-  "/api/applications/[id]/route": "app/api/applications/[id]/route.js"
-}
