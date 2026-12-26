@@ -22,7 +22,7 @@ scripts/*.mjs
 venv/
 
 # Build / cache
-web/.next/
+web/.next/*
 web/node_modules/
 node_modules/
 web/tsconfig.tsbuildinfo
