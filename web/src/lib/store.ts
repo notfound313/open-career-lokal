@@ -60,6 +60,23 @@ export interface Application {
   catatan_sistem?: string;
 }
 
+export interface ApplicationReadError {
+  file: string;
+  message: string;
+}
+
+export interface ApplicationsResult {
+  applications: Application[];
+  errors: ApplicationReadError[];
+}
+
+type StoredApplication = Application & {
+  path_laporan?: string;
+  path_cv?: string;
+  path_cover?: string | null;
+  score?: number;
+};
+
 export interface Profile {
   identitas: {
     nama?: string;
@@ -103,17 +120,59 @@ export function getRootDir(): string {
   return rootDir;
 }
 
-export function getAllApplications(): Application[] {
-  if (!fs.existsSync(appsDir)) return [];
-  const files = fs.readdirSync(appsDir).filter(f => f.endsWith('.yaml'));
-  return files.map(f => {
-    const content = fs.readFileSync(path.join(appsDir, f), 'utf-8');
-    const app = yaml.load(content) as any;
-    if (app && app.triage && app.skor == null) {
-      app.skor = app.triage.skor;
+function normalizeApplication(content: string): Application {
+  const parsed: unknown = yaml.load(content);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Data lamaran harus berupa YAML object');
+  }
+
+  const app = parsed as StoredApplication;
+  if (app && app.triage && app.skor == null) {
+    app.skor = app.triage.skor;
+  }
+  if (app.skor == null && app.score != null) {
+    app.skor = app.score;
+  }
+
+  const storedFiles = app.file && typeof app.file === 'object' && !Array.isArray(app.file)
+    ? app.file
+    : {};
+  app.file = {
+    ...storedFiles,
+    laporan: storedFiles.laporan || app.path_laporan || (app.id ? `reports/${app.id}.md` : undefined),
+    cv: storedFiles.cv || app.path_cv || (app.id ? `output/${app.id}/cv.txt` : undefined),
+    cover: storedFiles.cover ?? app.path_cover ?? null,
+  };
+
+  if (app.file.cv?.toLowerCase().endsWith('.pdf')) {
+    const textPath = app.file.cv.replace(/\.pdf$/i, '.txt');
+    if (fs.existsSync(path.resolve(rootDir, textPath))) {
+      app.file.cv = textPath;
     }
-    return app as Application;
-  });
+  }
+
+  return app;
+}
+
+export function getAllApplications(): ApplicationsResult {
+  if (!fs.existsSync(appsDir)) return { applications: [], errors: [] };
+  const files = fs.readdirSync(appsDir).filter(f => f.endsWith('.yaml'));
+  const applications: Application[] = [];
+  const errors: ApplicationReadError[] = [];
+
+  for (const file of files) {
+    try {
+      const content = fs.readFileSync(path.join(appsDir, file), 'utf-8');
+      applications.push(normalizeApplication(content));
+    } catch (error) {
+      errors.push({
+        file,
+        message: error instanceof Error ? error.message.split('\n')[0] : 'Gagal membaca data lamaran',
+      });
+    }
+  }
+
+  return { applications, errors };
 }
 
 export function getApplicationById(id: string): Application | null {
@@ -121,11 +180,7 @@ export function getApplicationById(id: string): Application | null {
   const filePath = path.join(appsDir, `${id}.yaml`);
   if (!fs.existsSync(filePath)) return null;
   const content = fs.readFileSync(filePath, 'utf-8');
-  const app = yaml.load(content) as any;
-  if (app && app.triage && app.skor == null) {
-    app.skor = app.triage.skor;
-  }
-  return app as Application;
+  return normalizeApplication(content);
 }
 
 export function getPipelineInbox(): PipelineItem[] {
@@ -221,25 +276,42 @@ export interface CvInfo {
 }
 
 export function listCvFiles(): CvInfo[] {
-  if (!fs.existsSync(cvDir)) return [];
-  const files = fs.readdirSync(cvDir).filter(f => /^cv\.[^.]+\.md$/.test(f));
-  const result: CvInfo[] = files.map(f => {
-    const full = path.join(cvDir, f);
-    const content = fs.readFileSync(full, 'utf-8');
-    const stat = fs.statSync(full);
+  const defaultCvPath = path.join(rootDir, 'cv.md');
+  const results: CvInfo[] = [];
+  if (fs.existsSync(defaultCvPath)) {
+    const content = fs.readFileSync(defaultCvPath, 'utf-8');
+    const stat = fs.statSync(defaultCvPath);
     const incomplete = Array.from(content.matchAll(/\[isi sendiri[^\]]*\]/g)).map(m => m[0]);
-    const lang = f.split('.')[1];
-    const pdf = fs.existsSync(path.join(cvDir, `cv.${lang}.pdf`));
-    return {
-      lang,
-      fileName: `cv/${f}`,
+    results.push({
+      lang: 'id',
+      fileName: 'cv.md',
       content,
       updatedAt: stat.mtime.toISOString(),
       incomplete,
-      pdf,
-    };
-  });
-  return result.sort((a, b) => (a.lang === 'id' ? -1 : b.lang === 'id' ? 1 : a.lang.localeCompare(b.lang)));
+      pdf: fs.existsSync(path.join(rootDir, 'cv.pdf'))
+    });
+  }
+
+  if (fs.existsSync(cvDir)) {
+    const files = fs.readdirSync(cvDir).filter(f => /^cv\.[^.]+\.md$/.test(f));
+    for (const f of files) {
+      const full = path.join(cvDir, f);
+      const content = fs.readFileSync(full, 'utf-8');
+      const stat = fs.statSync(full);
+      const incomplete = Array.from(content.matchAll(/\[isi sendiri[^\]]*\]/g)).map(m => m[0]);
+      const lang = f.split('.')[1];
+      const pdf = fs.existsSync(path.join(cvDir, `cv.${lang}.pdf`));
+      results.push({
+        lang,
+        fileName: `cv/${f}`,
+        content,
+        updatedAt: stat.mtime.toISOString(),
+        incomplete,
+        pdf,
+      });
+    }
+  }
+  return results.sort((a, b) => (a.lang === 'id' ? -1 : b.lang === 'id' ? 1 : a.lang.localeCompare(b.lang)));
 }
 
 export function getCvFile(lang: string): CvInfo | null {

@@ -8,8 +8,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const applications = getAllApplications();
-    return NextResponse.json({ success: true, applications });
+    const { applications, errors } = getAllApplications();
+    return NextResponse.json({ success: true, applications, errors });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

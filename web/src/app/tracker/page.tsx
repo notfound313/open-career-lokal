@@ -16,7 +16,7 @@ import {
   Card,
   PILL_DOT,
 } from '@/components/ui';
-import type { Application } from '@/lib/store';
+import type { Application, ApplicationReadError } from '@/lib/store';
 
 interface JobItem {
   id: string;
@@ -78,16 +78,32 @@ export default function TrackerPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loadErrors, setLoadErrors] = useState<ApplicationReadError[]>([]);
 
   function refresh() {
     Promise.all([
-      fetch('/api/applications').then(r => r.json()),
-      fetch('/api/jobs').then(r => r.json()).catch(() => ({ jobs: [] })),
+      fetch('/api/applications').then(async r => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Gagal membaca daftar lamaran');
+        return data;
+      }),
+      fetch('/api/jobs').then(async r => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Gagal membaca daftar lowongan');
+        return data;
+      }).catch(error => ({
+        jobs: [],
+        requestError: error instanceof Error ? error.message : 'Gagal membaca daftar lowongan',
+      })),
     ])
       .then(([appData, jobData]) => {
         if (appData.applications) setApps(appData.applications);
         if (jobData.jobs) setJobs(jobData.jobs);
+        setLoadErrors(Array.isArray(appData.errors) ? appData.errors : []);
+        setLoadError(jobData.requestError || '');
       })
+      .catch(error => setLoadError(error instanceof Error ? error.message : 'Gagal memuat data tracker'))
       .finally(() => setLoading(false));
   }
 
@@ -211,6 +227,23 @@ export default function TrackerPage() {
 
         {message && (
           <div className="text-on-pill-red bg-pill-red rounded-control px-gutter-md py-gutter-sm font-body text-body-md">{message}</div>
+        )}
+
+        {loadError && (
+          <div role="alert" className="text-on-pill-red bg-pill-red rounded-control px-gutter-md py-gutter-sm font-body text-body-md">
+            Gagal memuat data tracker: {loadError}
+          </div>
+        )}
+
+        {loadErrors.length > 0 && (
+          <div role="alert" className="text-on-pill-yellow bg-pill-yellow rounded-control px-gutter-md py-gutter-sm font-body text-body-md">
+            <p>Hasil valid tetap ditampilkan, tetapi file berikut tidak dapat dibaca:</p>
+            <ul className="list-disc pl-gutter-lg">
+              {loadErrors.map(error => (
+                <li key={error.file}><code>{error.file}</code>: {error.message}</li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <section aria-label="Ringkasan status lamaran" className="grid grid-cols-2 lg:grid-cols-4 border border-border rounded-card bg-surface overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-border">
