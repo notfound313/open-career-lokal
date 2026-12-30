@@ -11,6 +11,8 @@ reports/
 output/
 .next/
 interviews/
+interview/
+data/logs/
 scripts/*.mjs
 
 # Browser profile MCP Playwright (login tersimpan)
