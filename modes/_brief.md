@@ -18,7 +18,7 @@ Panduan penilaian cepat untuk mode `triage`. Triage hanya membaca file ini, jadi
 - Kecualikan: [perusahaan, industri, role, syarat]
 - Threshold lanjut: 3.5
 
-Jika bagian ini masih kosong, hentikan triage dan minta pengguna mengisinya.
+Jika bagian ini masih kosong dalam `config/profile.yml`, hentikan triage dan minta pengguna melakukan setup `profile.yml`.
 
 ## 2. Ekstrak dari Lowongan
 
