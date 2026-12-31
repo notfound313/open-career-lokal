@@ -20,7 +20,7 @@ Instruksi netral untuk agen AI (Claude Code, OpenCode, dll.) dalam mengelola pen
 | Mode | Tool yang diizinkan | Boleh menulis |
 |---|---|---|
 | scan | baca/tulis berkas, `browser_navigate`, `browser_snapshot`, `browser_fill_form` (pencarian saja), `browser_click`, `browser_select_option`, `node` (`scripts/scan.mjs`, id) | `data/pipeline.md`, `scripts/scan.mjs` |
-| triage | baca/tulis berkas, `browser_navigate`, `browser_snapshot`, `browser_click`, `node` (id) | `data/applications/`, `data/pipeline.md` |
+| triage | baca/tulis berkas, `browser_navigate`, `browser_snapshot`, `browser_click`, `node` (`scripts/triage.mjs`, id) | `data/applications/`, `data/pipeline.md` |
 | pipeline | baca/tulis berkas, `browser_navigate`, `browser_snapshot`, `browser_click`, `node` (id, `store.mjs`), `render_cv.py` | `data/applications/`, `data/pipeline.md`, `reports/`, `output/` |
 | pdf | baca/tulis berkas, `render_cv.py` | `output/<id>/` |
 | apply | baca/tulis berkas, semua tool `browser_*` yang dibutuhkan form, `node` (`store.mjs`) | `data/applications/` |

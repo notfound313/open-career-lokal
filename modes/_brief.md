@@ -1,24 +1,19 @@
 # Brief Triage Criteria
 
-Panduan penilaian cepat untuk mode `triage`. Triage hanya membaca file ini, jadi data kandidat di bagian 1 harus diisi dan disamakan dengan `config/profile.yml` dan CV.
+Panduan penilaian cepat untuk mode `triage`. Data kandidat hanya bersumber dari `config/profile.yml`; jangan menyalin atau menyimpan data profil di brief ini.
 
-## 1. Data Kandidat (wajib diisi)
+## 1. Data Kandidat
 
-- Target role: [mis. GIS Developer, Data Engineer]
-- Role yang masih berdekatan: [isi]
-- Level target: [intern / junior / mid / senior]
-- Total pengalaman kerja relevan: [x tahun y bulan]
-- Magang/freelance/proyek dihitung sebagai pengalaman: [ya / tidak / dihitung 50%]
-- Pendidikan: [jenjang, jurusan]
-- Skill utama (terbukti di CV): [skill: lama pakai, bukti/proyek]
-- Skill dasar (pernah dipakai): [isi]
-- Sertifikasi dan bahasa: [isi]
-- Lokasi dan tipe kerja: [kota; remote / hybrid / onsite; full-time / kontrak]
-- Gaji minimum: [isi, atau "tidak dinilai"]
-- Kecualikan: [perusahaan, industri, role, syarat]
-- Threshold lanjut: 3.5
+Sebelum triage, pastikan hanya field berikut yang dibutuhkan untuk penilaian tersedia di `config/profile.yml`:
 
-Jika bagian ini masih kosong dalam `config/profile.yml`, hentikan triage dan minta pengguna melakukan setup `profile.yml`.
+- `target.roles`, `target.role_berdekatan`, dan `target.level_target`
+- `target.total_pengalaman` dan `target.magang_freelance_proyek_dihitung`
+- `target.pendidikan`, `target.sertifikasi_bahasa`
+- `target.skill_utama` dan `target.skill_dasar`
+- `target.lokasi` dan `target.tipe_kerja`
+- `target.gaji_minimum` dan `target.kecualikan`
+
+Jika field yang dibutuhkan tidak ada atau kosong, hentikan triage dan minta pengguna melengkapi hanya field tersebut. Jangan meminta atau memeriksa field profil lain yang tidak diperlukan untuk penilaian. Gunakan `cv.md` sebagai bukti kemampuan kandidat, bukan sebagai salinan data ke brief. Ambang lanjut hanya diambil dari `config/app.yml`.
 
 ## 2. Ekstrak dari Lowongan
 
@@ -72,6 +67,8 @@ Informasi yang tidak tercantum di lowongan diberi nilai 3 dan ditandai "tidak di
 ## 5. Skor dan Rekomendasi
 
 Skor = (skill × 0,30) + (role × 0,25) + (masa kerja × 0,20) + (lokasi × 0,15) + (kompensasi × 0,10), dibulatkan 1 desimal. Terapkan batas Hard DQ setelahnya.
+
+Gunakan `scripts/triage.mjs` untuk menghitung skor akhir, verdict, dan status serta menyimpan hasil secara konsisten. Nilai dimensi dan fakta pendukung tetap harus ditentukan dari teks lowongan dan bukti kandidat; skrip tidak boleh menebak atau mengisi data yang tidak tersedia.
 
 | Skor | Verdict |
 |---|---|
