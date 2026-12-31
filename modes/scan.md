@@ -10,8 +10,10 @@
 2. Jalankan tiap kombinasi portal × role × lokasi secara berurutan dan terpisah.
 3. Terapkan filter lama postingan di portal jika ada, lalu cek ulang tanggal tiap hasil terhadap `max_age_days`. Tanggal tidak tersedia: tetap masukkan dengan tanggal `-`.
 4. Telusuri halaman hasil sampai habis, sampai lebih lama dari `max_age_days` (jika urut terbaru), atau sampai `max_pages` (default 3).
-5. Login atau CAPTCHA: berhenti, catat di `catatan_sistem`, lalu tunggu pilihan pengguna:
-   - **done**: ambil snapshot ulang dan pastikan sudah terbuka, lalu lanjutkan.
+5. Setelah berhasil mengambil data, pastikan ada `scripts/scan.mjs` yang reusable untuk normalisasi, penyaringan, deduplikasi, dan penyimpanan atomik data hasil MCP Playwright. Jika belum ada, buat; jika sudah ada, jangan ubah selama masih sesuai. Kode hanya boleh memproses data yang benar-benar terlihat dan dikumpulkan lewat MCP; jangan membuat atau menjalankan otomasi browser di luar MCP Playwright.
+6. Untuk portal dan kombinasi pencarian yang sama dengan permintaan yang sama, jalankan kembali `scripts/scan.mjs` tanpa mengubahnya. Jika ada perbedaan atau permintaan update, ubah hanya bagian kode yang terdampak, pertahankan perilaku yang masih sesuai, lalu jalankan dan verifikasi hasilnya. Jangan mengganti kode yang sudah berfungsi tanpa kebutuhan yang jelas.
+7. Jika login atau CAPTCHA menghalangi pencarian, berhenti dan catat di `catatan_sistem`. Minta pengguna menyelesaikan CAPTCHA secara manual di browser, lalu tunggu pilihannya:
+   - **done**: ambil snapshot ulang dan pastikan halaman sudah terbuka setelah CAPTCHA diselesaikan, lalu lanjutkan.
    - **stop**: hentikan pencarian, simpan hasil yang sudah terkumpul.
    - **next**: lanjut ke portal atau kombinasi berikutnya.
    Hal yang dipastikan sebelum menanyakan pilihan browser harus terbuka dan aktif menuju situs yang dituju.
